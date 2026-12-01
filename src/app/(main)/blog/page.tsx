@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import { blogAPI, type BlogPost } from '../../../../lib/api/blog';
+import { Suspense } from 'react';
+import { blogAPI, type BlogListPost } from '../../../../lib/api/blog';
 import ClosingCta from '../home/sections/ClosingCta';
-import BlogExplorer, { type BlogListItem } from './BlogExplorer';
+import BlogExplorer, { BlogExplorerView } from './BlogExplorer';
 import '../home/sections/home.css';
 import './blog.css';
 
@@ -27,20 +28,14 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
 };
 
-function readMinutes(html?: string) {
-  if (!html) return null;
-  const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 220));
-}
+// Static + revalidated: served from cache instead of querying Supabase on
+// every click. New/edited posts show up within 5 minutes.
+export const revalidate = 300;
 
-export default async function BlogPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  // ?q= comes from the header search ("/blog?q=…")
-  const { q } = await searchParams;
-  const initialQuery = typeof q === 'string' ? q.slice(0, 100) : '';
-
-  let posts: BlogPost[] = [];
+export default async function BlogPage() {
+  let posts: BlogListPost[] = [];
   try {
-    posts = ((await blogAPI.getAllPublished()) ?? []) as BlogPost[];
+    posts = await blogAPI.getPublishedList();
   } catch {
     posts = [];
   }
@@ -75,26 +70,15 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
     ],
   };
 
-  // Only ship what the list needs. Full `content` (which can hold inline
-  // base64 images) made the RSC payload >1MB and stalled client navigation.
-  const items: BlogListItem[] = posts.map((p) => ({
-    id: p.id,
-    slug: p.slug,
-    title: p.title,
-    excerpt: p.excerpt,
-    featured_image: p.featured_image,
-    category: p.category,
-    tags: p.tags,
-    author_name: p.author_name,
-    published_at: p.published_at,
-    created_at: p.created_at,
-    readMinutes: readMinutes(p.content),
-  }));
-
   return (
     <main className="bl-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <BlogExplorer key={initialQuery} posts={items} initialQuery={initialQuery} />
+      {/* ?q= (header search, tag links) is read on the client so this page can
+          stay cached. The fallback renders the unfiltered list, so the posts
+          are still in the server HTML for SEO. */}
+      <Suspense fallback={<BlogExplorerView posts={posts} initialQuery="" />}>
+        <BlogExplorer posts={posts} />
+      </Suspense>
 
       {/* Same closing call-to-action as the home page */}
       <div className="hx-home">

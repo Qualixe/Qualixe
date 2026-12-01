@@ -2,7 +2,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { blogAPI, type BlogPost } from '../../../../../lib/api/blog';
+import { blogAPI, type BlogPost, type BlogListPost } from '../../../../../lib/api/blog';
 import ClosingCta from '../../home/sections/ClosingCta';
 import { ArticleProgress, ArticleToc, PostActions, ViewCounter } from './ArticleClient';
 import '../../home/sections/home.css';
@@ -106,9 +106,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const author = post.author_name || 'Qualixe Team';
 
   // Related: same category first, then most recent
-  let related: BlogPost[] = [];
+  let related: BlogListPost[] = [];
   try {
-    const all = ((await blogAPI.getAllPublished()) ?? []) as BlogPost[];
+    const all = await blogAPI.getPublishedList();
     const others = all.filter((p) => p.id !== post.id);
     const sameCat = others.filter((p) => post.category && p.category?.toLowerCase() === post.category.toLowerCase());
     related = [...sameCat, ...others.filter((p) => !sameCat.includes(p))].slice(0, 3);
@@ -281,7 +281,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                     <div className="bl-meta">
                       {p.category && <span className="bl-meta__cat">{p.category}</span>}
                       <span>{formatDate(p.published_at || p.created_at)}</span>
-                      <span>{readMinutes(p.content)} min read</span>
+                      <span>{p.read_minutes ?? 1} min read</span>
                     </div>
                     <h3 className="bl-card__title"><Link href={`/blog/${p.slug}`}>{p.title}</Link></h3>
                     {p.excerpt && <p className="bl-card__excerpt">{p.excerpt}</p>}

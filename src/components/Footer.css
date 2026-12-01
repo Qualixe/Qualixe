@@ -151,6 +151,17 @@
 }
 .ft-col__link:hover { color: #fff; transform: translateX(18px); }
 .ft-col__link:hover::before { width: 12px; }
+/* While slid, fill the 18px gap the link left behind so the cursor stays over
+   it — otherwise hovering the first letters makes the link slide out from
+   under the pointer, lose :hover, slide back, and jitter in a loop. */
+.ft-col__link:hover::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -18px;
+  width: 18px;
+}
 
 /* ── Strip ──────────────────────────────────────────────── */
 .ft-strip {

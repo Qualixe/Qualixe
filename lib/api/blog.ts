@@ -24,6 +24,22 @@ export interface BlogPost {
   status?: string;
 }
 
+// Columns needed to render a post card — everything except the body.
+const LIST_COLUMNS =
+  'id,slug,title,excerpt,featured_image,category,tags,author_name,published_at,created_at,updated_at';
+
+export type BlogListPost = Pick<
+  BlogPost,
+  'id' | 'slug' | 'title' | 'excerpt' | 'featured_image' | 'category' | 'tags' | 'author_name' | 'published_at' | 'created_at' | 'updated_at'
+> & { read_minutes: number | null };
+
+/** ~220 words per minute; mirrors the SQL in lib/blog-read-minutes-migration.sql */
+export function readMinutes(html?: string | null): number | null {
+  if (!html) return null;
+  const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 220));
+}
+
 export interface BlogComment {
   id: string;
   post_id: string;
@@ -35,40 +51,35 @@ export interface BlogComment {
 }
 
 export const blogAPI = {
-  // Get all published posts — includes author name from user_profiles
-  async getAllPublished() {
-    const { data, error } = await supabase
+  // Published posts for list views (blog index, home, "Keep reading").
+  // Deliberately skips `content`: post bodies can embed base64 images, and
+  // pulling every body (~1MB+) just to show "N min read" made /blog slow.
+  // Read time comes from the `read_minutes` column (lib/blog-read-minutes-migration.sql).
+  async getPublishedList(limit?: number): Promise<BlogListPost[]> {
+    let query = supabase
       .from('blog_posts')
-      .select(`
-        *,
-        user_profiles!blog_posts_author_id_fkey (
-          full_name,
-          avatar_url
-        )
-      `)
+      .select(`${LIST_COLUMNS},read_minutes`)
       .eq('published', true)
       .order('published_at', { ascending: false });
+    if (limit) query = query.limit(limit);
+    const { data, error } = await query;
+    if (!error) return (data ?? []) as unknown as BlogListPost[];
 
-    if (error) {
-      // Fallback without join
-      const { data: fallback, error: fbErr } = await supabase
-        .from('blog_posts')
-        .select('*')
-        .eq('published', true)
-        .order('published_at', { ascending: false });
-      if (fbErr) throw fbErr;
-      return fallback;
-    }
-
-    return (data ?? []).map((post: any) => {
-      const profile = post.user_profiles;
-      return {
-        ...post,
-        author_name: profile?.full_name || post.author_name || 'Qualixe Team',
-        author_avatar: profile?.avatar_url || null,
-        user_profiles: undefined,
-      };
-    });
+    // 42703 = undefined column: migration not applied yet, so compute read time
+    // from content (slow path — apply the migration to get rid of it).
+    if (error.code !== '42703') throw error;
+    let fallback = supabase
+      .from('blog_posts')
+      .select(`${LIST_COLUMNS},content`)
+      .eq('published', true)
+      .order('published_at', { ascending: false });
+    if (limit) fallback = fallback.limit(limit);
+    const { data: full, error: fbErr } = await fallback;
+    if (fbErr) throw fbErr;
+    return ((full ?? []) as unknown as (BlogListPost & { content?: string })[]).map(({ content, ...post }) => ({
+      ...post,
+      read_minutes: readMinutes(content),
+    }));
   },
 
   // Get all posts (admin)

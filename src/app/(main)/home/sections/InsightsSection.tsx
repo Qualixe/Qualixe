@@ -1,13 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- featured images come from arbitrary CMS URLs */
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import type { BlogPost } from '../../../../../lib/api/blog';
-
-function readMinutes(html?: string) {
-  if (!html) return null;
-  const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 220));
-}
+import type { BlogListPost } from '../../../../../lib/api/blog';
 
 function formatDate(iso?: string) {
   if (!iso) return '';
@@ -15,7 +9,7 @@ function formatDate(iso?: string) {
   return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export default function InsightsSection({ posts }: { posts: BlogPost[] }) {
+export default function InsightsSection({ posts }: { posts: BlogListPost[] }) {
   if (posts.length === 0) return null;
   const [lead, ...rest] = posts;
 
@@ -34,7 +28,7 @@ export default function InsightsSection({ posts }: { posts: BlogPost[] }) {
 
         <div className="hx-insights__grid">
           {[lead, ...rest].map((p, i) => {
-            const mins = readMinutes(p.content);
+            const mins = p.read_minutes;
             return (
               <article key={p.id} className={`hx-post${i === 0 ? ' hx-post--lead' : ''}`}>
                 <div className="hx-post__media">

@@ -10,7 +10,7 @@ import WorkShowcase from './home/sections/WorkShowcase';
 import ProcessSteps from './home/sections/ProcessSteps';
 import ClosingCta, { CapabilityMarquee } from './home/sections/ClosingCta';
 import InsightsSection from './home/sections/InsightsSection';
-import { blogAPI, type BlogPost } from '../../../lib/api/blog';
+import { blogAPI, type BlogListPost } from '../../../lib/api/blog';
 import './home/sections/home.css';
 
 export const dynamic = 'force-dynamic';
@@ -65,7 +65,7 @@ export default async function HomePage() {
     getHomePage(),
     portfolioAPI.getAll().then((d) => (d ?? []) as Portfolio[]).catch(() => [] as Portfolio[]),
     clientsAPI.getAll().then((d) => (d ?? []) as Client[]).catch(() => [] as Client[]),
-    blogAPI.getAllPublished().then((d) => ((d ?? []) as BlogPost[]).slice(0, 3)).catch(() => [] as BlogPost[]),
+    blogAPI.getPublishedList(3).catch(() => [] as BlogListPost[]),
   ]);
 
   return (

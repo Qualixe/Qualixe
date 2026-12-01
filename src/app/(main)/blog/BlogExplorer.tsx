@@ -3,15 +3,11 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import CenteredHero from '@/components/CenteredHero';
-import type { BlogPost } from '../../../../lib/api/blog';
+import type { BlogListPost } from '../../../../lib/api/blog';
 
 const PAGE_SIZE = 9;
-
-export type BlogListItem = Pick<
-  BlogPost,
-  'id' | 'slug' | 'title' | 'excerpt' | 'featured_image' | 'category' | 'tags' | 'author_name' | 'published_at' | 'created_at'
-> & { readMinutes: number | null };
 
 function formatDate(iso?: string) {
   if (!iso) return '';
@@ -19,8 +15,8 @@ function formatDate(iso?: string) {
   return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function PostMeta({ post }: { post: BlogListItem }) {
-  const mins = post.readMinutes;
+function PostMeta({ post }: { post: BlogListPost }) {
+  const mins = post.read_minutes;
   return (
     <div className="bl-meta">
       {post.category && <span className="bl-meta__cat">{post.category}</span>}
@@ -30,7 +26,7 @@ function PostMeta({ post }: { post: BlogListItem }) {
   );
 }
 
-function Thumb({ post, eager }: { post: BlogListItem; eager?: boolean }) {
+function Thumb({ post, eager }: { post: BlogListPost; eager?: boolean }) {
   return post.featured_image ? (
     <img src={post.featured_image} alt="" loading={eager ? 'eager' : 'lazy'} />
   ) : (
@@ -38,7 +34,13 @@ function Thumb({ post, eager }: { post: BlogListItem; eager?: boolean }) {
   );
 }
 
-export default function BlogExplorer({ posts, initialQuery }: { posts: BlogListItem[]; initialQuery: string }) {
+// Reads ?q= from the URL; keyed so a new header search resets the filters.
+export default function BlogExplorer({ posts }: { posts: BlogListPost[] }) {
+  const q = (useSearchParams().get('q') ?? '').slice(0, 100);
+  return <BlogExplorerView key={q} posts={posts} initialQuery={q} />;
+}
+
+export function BlogExplorerView({ posts, initialQuery }: { posts: BlogListPost[]; initialQuery: string }) {
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState('all');
   const [visible, setVisible] = useState(PAGE_SIZE);
