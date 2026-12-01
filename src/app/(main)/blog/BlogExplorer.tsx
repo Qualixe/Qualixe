@@ -8,11 +8,10 @@ import type { BlogPost } from '../../../../lib/api/blog';
 
 const PAGE_SIZE = 9;
 
-function readMinutes(html?: string) {
-  if (!html) return null;
-  const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 220));
-}
+export type BlogListItem = Pick<
+  BlogPost,
+  'id' | 'slug' | 'title' | 'excerpt' | 'featured_image' | 'category' | 'tags' | 'author_name' | 'published_at' | 'created_at'
+> & { readMinutes: number | null };
 
 function formatDate(iso?: string) {
   if (!iso) return '';
@@ -20,8 +19,8 @@ function formatDate(iso?: string) {
   return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function PostMeta({ post }: { post: BlogPost }) {
-  const mins = readMinutes(post.content);
+function PostMeta({ post }: { post: BlogListItem }) {
+  const mins = post.readMinutes;
   return (
     <div className="bl-meta">
       {post.category && <span className="bl-meta__cat">{post.category}</span>}
@@ -31,7 +30,7 @@ function PostMeta({ post }: { post: BlogPost }) {
   );
 }
 
-function Thumb({ post, eager }: { post: BlogPost; eager?: boolean }) {
+function Thumb({ post, eager }: { post: BlogListItem; eager?: boolean }) {
   return post.featured_image ? (
     <img src={post.featured_image} alt="" loading={eager ? 'eager' : 'lazy'} />
   ) : (
@@ -39,7 +38,7 @@ function Thumb({ post, eager }: { post: BlogPost; eager?: boolean }) {
   );
 }
 
-export default function BlogExplorer({ posts, initialQuery }: { posts: BlogPost[]; initialQuery: string }) {
+export default function BlogExplorer({ posts, initialQuery }: { posts: BlogListItem[]; initialQuery: string }) {
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState('all');
   const [visible, setVisible] = useState(PAGE_SIZE);

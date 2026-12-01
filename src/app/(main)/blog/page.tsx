@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { blogAPI, type BlogPost } from '../../../../lib/api/blog';
 import ClosingCta from '../home/sections/ClosingCta';
-import BlogExplorer from './BlogExplorer';
+import BlogExplorer, { type BlogListItem } from './BlogExplorer';
 import '../home/sections/home.css';
 import './blog.css';
 
@@ -26,6 +26,12 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
 };
+
+function readMinutes(html?: string) {
+  if (!html) return null;
+  const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 220));
+}
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   // ?q= comes from the header search ("/blog?q=…")
@@ -69,10 +75,26 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
     ],
   };
 
+  // Only ship what the list needs. Full `content` (which can hold inline
+  // base64 images) made the RSC payload >1MB and stalled client navigation.
+  const items: BlogListItem[] = posts.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    excerpt: p.excerpt,
+    featured_image: p.featured_image,
+    category: p.category,
+    tags: p.tags,
+    author_name: p.author_name,
+    published_at: p.published_at,
+    created_at: p.created_at,
+    readMinutes: readMinutes(p.content),
+  }));
+
   return (
     <main className="bl-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <BlogExplorer key={initialQuery} posts={posts} initialQuery={initialQuery} />
+      <BlogExplorer key={initialQuery} posts={items} initialQuery={initialQuery} />
 
       {/* Same closing call-to-action as the home page */}
       <div className="hx-home">
